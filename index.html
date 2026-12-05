@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Google для ТВ — Загрузка и статус системы</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       1. ДИЗАЙН-ТОКЕНЫ И ТЁМНАЯ ТЕМА GOOGLE TV
+       ========================================================================= */
+    :root {
+      --bg-0: #06090f;
+      --bg-1: #0d121c;
+      --bg-2: #141c2b;
+      --text-0: #f5f8fc;
+      --text-1: #b9c5d9;
+      --text-2: #7d8ba6;
+      --blue: #4285f4;
+      --red: #ea4335;
+      --yellow: #fbbc05;
+      --green: #34a853;
+      --error-red: #ff3b30;
+      --error-red-deep: #8f140e;
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --spring: cubic-bezier(0.18, 1.28, 0.38, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: var(--bg-0);
+      color: var(--text-0);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* =========================================================================
+       2. ЭКРАН ЗАГРУЗКИ (8 МИНУТ = 480 000 МС, БЕЗ ТАЙМЕРА И КНОПКИ ПРОПУСКА)
+       ========================================================================= */
+    #boot-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 44%, #152138 0%, #070b14 58%, #04060b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.65s var(--ease), transform 0.65s var(--ease);
+    }
+
+    #boot-screen.fade-out {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    #boot-screen.hidden-screen {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    #boot-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .aurora-layer {
+      position: absolute;
+      inset: -15%;
+      pointer-events: none;
+      filter: blur(58px);
+      opacity: 0.46;
+      background:
+        radial-gradient(circle at 24% 35%, rgba(66, 133, 244, 0.34), transparent 45%),
+        radial-gradient(circle at 76% 32%, rgba(234, 67, 53, 0.28), transparent 45%),
+        radial-gradient(circle at 64% 72%, rgba(251, 188, 5, 0.24), transparent 48%),
+        radial-gradient(circle at 32% 74%, rgba(52, 168, 83, 0.28), transparent 48%);
+      animation: auroraDrift 12s ease-in-out infinite alternate;
+    }
+
+    @keyframes auroraDrift {
+      0% { transform: translate3d(-2%, -2%, 0) scale(1) rotate(0deg); }
+      50% { transform: translate3d(2%, 1.5%, 0) scale(1.06) rotate(2deg); }
+      100% { transform: translate3d(-1.5%, 2.5%, 0) scale(1.03) rotate(-2deg); }
+    }
+
+    .boot-stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 540px;
+      padding: 0 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 20px;
+    }
+
+    .orb-arena {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      display: grid;
+      place-items: center;
+    }
+
+    .energy-ring {
+      position: absolute;
+      border-radius: 9999px;
+      border: 1.5px solid transparent;
+      pointer-events: none;
+    }
+
+    .ring-outer {
+      inset: 4px;
+      border-top-color: rgba(66, 133, 244, 0.75);
+      border-right-color: rgba(234, 67, 53, 0.48);
+      animation: spinCW 5.6s linear infinite;
+    }
+
+    .ring-mid {
+      inset: 22px;
+      border-bottom-color: rgba(52, 168, 83, 0.75);
+      border-left-color: rgba(251, 188, 5, 0.52);
+      animation: spinCCW 3.9s linear infinite;
+    }
+
+    .ring-inner {
+      inset: 42px;
+      border: 1px dashed rgba(138, 180, 248, 0.38);
+      animation: pulseRing 2.6s ease-in-out infinite;
+    }
+
+    @keyframes spinCW {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes spinCCW {
+      to { transform: rotate(-360deg); }
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(0.96); opacity: 0.45; }
+      50% { transform: scale(1.05); opacity: 0.92; }
+    }
+
+    .google-orbs {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+    }
+
+    .g-orb {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      animation: orbFloat 1.8s ease-in-out infinite;
+    }
+
+    .g-orb.blue { background: var(--blue); box-shadow: 0 0 24px rgba(66, 133, 244, 0.85); animation-delay: 0s; }
+    .g-orb.red { background: var(--red); box-shadow: 0 0 24px rgba(234, 67, 53, 0.85); animation-delay: 0.2s; }
+    .g-orb.yellow { background: var(--yellow); box-shadow: 0 0 24px rgba(251, 188, 5, 0.85); animation-delay: 0.4s; }
+    .g-orb.green { background: var(--green); box-shadow: 0 0 24px rgba(52, 168, 83, 0.85); animation-delay: 0.6s; }
+
+    @keyframes orbFloat {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-9px) scale(1.16); }
+    }
+
+    .boot-progress-track {
+      width: 100%;
+      max-width: 400px;
+      height: 9px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .boot-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, var(--blue), var(--red), var(--yellow), var(--green));
+      transition: width 0.25s linear;
+    }
+
+    /* =========================================================================
+       3. КРАСНЫЙ ЭКРАН «ОШИБКА» ПОСЛЕ ЗАВЕРШЕНИЯ ЗАГРУЗКИ
+       ========================================================================= */
+    #error-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(255, 59, 48, 0.28) 0%, rgba(143, 20, 14, 0.16) 45%, #070507 82%);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      transform: scale(0.96);
+      transition: opacity 0.65s var(--ease), transform 0.7s var(--spring);
+    }
+
+    #error-screen.active {
+      display: flex;
+    }
+
+    #error-screen.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .error-panel {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(24, 9, 11, 0.9);
+      border: 2px solid rgba(255, 59, 48, 0.55);
+      border-radius: 28px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75), 0 0 48px rgba(255, 59, 48, 0.22);
+      backdrop-filter: blur(18px);
+    }
+
+    .error-badge-ring {
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 18px;
+      border-radius: 9999px;
+      background: rgba(255, 59, 48, 0.16);
+      border: 2px solid rgba(255, 59, 48, 0.7);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 28px rgba(255, 59, 48, 0.35);
+      animation: errorPulse 2.2s ease-in-out infinite;
+    }
+
+    @keyframes errorPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .error-title {
+      font-size: clamp(40px, 7vw, 60px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: #ff453a;
+      text-shadow: 0 0 28px rgba(255, 59, 48, 0.45);
+      line-height: 1.05;
+      margin-bottom: 12px;
+    }
+
+    .restart-btn {
+      background: #ff3b30;
+      color: #ffffff;
+      border: none;
+      border-radius: 9999px;
+      padding: 13px 26px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(255, 59, 48, 0.38);
+      transition: transform 0.16s var(--ease), background 0.2s;
+    }
+
+    .restart-btn:hover {
+      background: #ff5247;
+      transform: translateY(-2px);
+    }
+
+    .restart-btn:active {
+      transform: scale(0.97);
+    }
+
+    .restart-btn:focus-visible {
+      outline: 3px solid #ffffff;
+      outline-offset: 3px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Экран загрузки (8 минут без таймера и без кнопки пропуска) -->
+  <div id="boot-screen" aria-hidden="true">
+    <div class="aurora-layer"></div>
+    <canvas id="boot-canvas"></canvas>
+
+    <div class="boot-stage">
+      <div class="orb-arena">
+        <div class="energy-ring ring-outer"></div>
+        <div class="energy-ring ring-mid"></div>
+        <div class="energy-ring ring-inner"></div>
+        <div class="google-orbs">
+          <div class="g-orb blue"></div>
+          <div class="g-orb red"></div>
+          <div class="g-orb yellow"></div>
+          <div class="g-orb green"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-3xl sm:text-4xl font-black tracking-tight mb-1.5">
+          <span style="color:#4285f4;">G</span><span style="color:#ea4335;">o</span><span style="color:#fbbc05;">o</span><span style="color:#4285f4;">g</span><span style="color:#34a853;">l</span><span style="color:#ea4335;">e</span>
+          <span class="text-[#c7d2e6] font-bold">для ТВ</span>
+        </div>
+        <div class="text-xs uppercase tracking-[0.14em] text-[#7d8ba6]" id="boot-status-text">
+          Загрузка системных модулей телевизора
+        </div>
+      </div>
+
+      <div class="boot-progress-track" aria-hidden="true">
+        <div class="boot-progress-fill" id="boot-progress-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Красный экран «ОШИБКА» по окончании 8-минутной загрузки -->
+  <main id="error-screen" aria-live="assertive" aria-label="Экран ошибки">
+    <div class="error-panel">
+      <div class="error-badge-ring" aria-hidden="true">
+        <svg class="w-9 h-9 text-[#ff453a]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <line x1="15" y1="9" x2="9" y2="15"></line>
+          <line x1="9" y1="9" x2="15" y2="15"></line>
+        </svg>
+      </div>
+
+      <h1 class="error-title">ОШИБКА</h1>
+      <p class="text-sm sm:text-base text-[#fca5a5] mb-2 font-semibold">
+        Сбой запуска программного обеспечения Google для ТВ.
+      </p>
+      <p class="text-xs sm:text-sm text-[#f87171]/80 mb-7">
+        Процесс инициализации не завершён. Вы можете перезапустить загрузку заново.
+      </p>
+
+      <button type="button" class="restart-btn" id="restart-boot-btn">
+        Перезапустить загрузку
+      </button>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =========================================================================
+         4. НАСТРОЙКИ 8-МИНУТНОЙ ЗАГРУЗКИ (480 000 МС = 8 * 60 * 1000)
+         ========================================================================= */
+      const BOOT_DURATION_MS = 8 * 60 * 1000;
+
+      let bootStartTime = 0;
+      let bootPollTimer = null;
+      let bootHideTimer = null;
+      let audioCtx = null;
+
+      function playChime(freq = 520, duration = 0.14, type = "sine", volume = 0.04) {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume().catch(() => {});
+            return;
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch {}
+      }
+
+      function playErrorTone() {
+        playChime(293.66, 0.22, "sawtooth", 0.035);
+        setTimeout(() => playChime(220.0, 0.3, "triangle", 0.04), 160);
+      }
+
+      /* =========================================================================
+         5. АНИМАЦИЯ ЗВЁЗДНЫХ ЧАСТИЦ НА CANVAS
+         ========================================================================= */
+      const canvas = document.getElementById("boot-canvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+      let stars = [];
+      let rafId = null;
+
+      function initStars() {
+        if (!canvas || !ctx) return;
+        canvas.width = Math.max(1, window.innerWidth || 800);
+        canvas.height = Math.max(1, window.innerHeight || 600);
+        const colors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853", "#8AB4F8"];
+        stars = Array.from({ length: 56 }, (_, i) => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: 1.4 + Math.random() * 2.8,
+          vx: (Math.random() - 0.5) * 0.38,
+          vy: (Math.random() - 0.5) * 0.38,
+          color: colors[i % colors.length],
+          phase: Math.random() * Math.PI * 2
+        }));
+      }
+
+      function renderStars(nowMs) {
+        if (!canvas || !ctx) return;
+        try {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const t = (nowMs || performance.now()) * 0.0024;
+          for (const s of stars) {
+            s.x += s.vx;
+            s.y += s.vy;
+            if (s.x < 0) s.x = canvas.width;
+            if (s.x > canvas.width) s.x = 0;
+            if (s.y < 0) s.y = canvas.height;
+            if (s.y > canvas.height) s.y = 0;
+            const alpha = 0.22 + 0.45 * Math.abs(Math.sin(t + s.phase));
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = s.color;
+            ctx.globalAlpha = alpha;
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        } catch {}
+        rafId = requestAnimationFrame(renderStars);
+      }
+
+      /* =========================================================================
+         6. УПРАВЛЕНИЕ ЦИКЛОМ ЗАГРУЗКИ И ПЕРЕХОДОМ В «ОШИБКА»
+         ========================================================================= */
+      function stepBootProgress() {
+        try {
+          const elapsed = Math.max(0, performance.now() - bootStartTime);
+          const clamped = Math.min(BOOT_DURATION_MS, elapsed);
+          const pct = (clamped / BOOT_DURATION_MS) * 100;
+
+          const fillEl = document.getElementById("boot-progress-fill");
+          const statusEl = document.getElementById("boot-status-text");
+
+          if (fillEl) {
+            fillEl.style.width = `${pct.toFixed(2)}%`;
+          }
+
+          if (statusEl) {
+            if (pct < 25) statusEl.textContent = "Инициализация ядра и графики 4K HDR";
+            else if (pct < 55) statusEl.textContent = "Проверка сервисов и системных компонентов";
+            else if (pct < 85) statusEl.textContent = "Подготовка среды Google для ТВ";
+            else statusEl.textContent = "Завершение проверки системы";
+          }
+
+          if (clamped >= BOOT_DURATION_MS) {
+            showErrorScreen();
+          }
+        } catch {
+          showErrorScreen();
+        }
+      }
+
+      function start8MinuteBoot() {
+        try {
+          clearInterval(bootPollTimer);
+          clearTimeout(bootHideTimer);
+          cancelAnimationFrame(rafId);
+
+          const bootEl = document.getElementById("boot-screen");
+          const errEl = document.getElementById("error-screen");
+
+          if (errEl) {
+            errEl.classList.remove("visible", "active");
+            errEl.style.display = "none";
+          }
+
+          if (bootEl) {
+            bootEl.classList.remove("hidden-screen", "fade-out");
+            bootEl.style.display = "flex";
+            bootEl.style.opacity = "1";
+            bootEl.style.pointerEvents = "auto";
+          }
+
+          initStars();
+          rafId = requestAnimationFrame(renderStars);
+
+          bootStartTime = performance.now();
+          stepBootProgress();
+          playChime(440, 0.14, "sine", 0.035);
+          bootPollTimer = setInterval(stepBootProgress, 250);
+        } catch {
+          showErrorScreen();
+        }
+      }
+
+      function showErrorScreen() {
+        try {
+          clearInterval(bootPollTimer);
+          clearTimeout(bootHideTimer);
+          cancelAnimationFrame(rafId);
+
+          const bootEl = document.getElementById("boot-screen");
+          const errEl = document.getElementById("error-screen");
+
+          if (bootEl) {
+            bootEl.classList.add("fade-out");
+            bootEl.style.opacity = "0";
+            bootEl.style.pointerEvents = "none";
+            bootHideTimer = setTimeout(() => {
+              bootEl.classList.add("hidden-screen");
+              bootEl.style.display = "none";
+            }, 660);
+          }
+
+          if (errEl) {
+            errEl.classList.add("active");
+            errEl.style.display = "flex";
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                errEl.classList.add("visible");
+                const btn = document.getElementById("restart-boot-btn");
+                if (btn) btn.focus();
+              });
+            });
+          }
+
+          playErrorTone();
+        } catch {}
+      }
+
+      const restartBtn = document.getElementById("restart-boot-btn");
+      if (restartBtn) {
+        restartBtn.addEventListener("click", start8MinuteBoot);
+      }
+
+      window.addEventListener("resize", () => {
+        try {
+          const bootEl = document.getElementById("boot-screen");
+          if (bootEl && !bootEl.classList.contains("hidden-screen") && canvas) {
+            canvas.width = Math.max(1, window.innerWidth || 800);
+            canvas.height = Math.max(1, window.innerHeight || 600);
+          }
+        } catch {}
+      });
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", start8MinuteBoot, { once: true });
+      } else {
+        start8MinuteBoot();
+      }
+    })();
+  </script>
+</body>
+</html>
