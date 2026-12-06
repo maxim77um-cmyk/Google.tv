@@ -21,7 +21,6 @@
     overflow: hidden;
   }
 
-  /* Мягкое затемнение по краям, без панели */
   body::before {
     content: '';
     position: fixed;
@@ -218,21 +217,28 @@
   const TOTAL_MS = 60 * 60 * 1000; // 60 минут
 
   const start = Date.now();
+  let shownPercent = 0; // запоминаем максимум, чтобы не было откатов
 
   function tick() {
     const elapsed = Date.now() - start;
     const progress = Math.min(1, elapsed / TOTAL_MS);
 
-    const jitter = 1 + Math.sin(elapsed / 9000) * 0.15 + (Math.random() - 0.5) * 0.05;
-    const doneBytes = Math.min(TOTAL_BYTES, TOTAL_BYTES * progress * jitter);
-    const percent = Math.min(100, (doneBytes / TOTAL_BYTES) * 100);
+    // Ровный рост, без дрожания и случайности
+    const percent = Math.min(100, progress * 100);
 
-    fill.style.width = percent + '%';
-    percentEl.textContent = percent.toFixed(1) + '%';
-    doneEl.textContent = formatSize(doneBytes);
+    if (percent > shownPercent) {
+      shownPercent = percent;
+      fill.style.width = shownPercent + '%';
+      percentEl.textContent = shownPercent.toFixed(1) + '%';
+      doneEl.textContent = formatSize(TOTAL_BYTES * shownPercent / 100);
+    }
 
     if (progress < 1) {
       setTimeout(tick, 500);
+    } else {
+      fill.style.width = '100%';
+      percentEl.textContent = '100%';
+      doneEl.textContent = '220.00 GB';
     }
   }
 
