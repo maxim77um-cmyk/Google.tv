@@ -7,9 +7,7 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
-  html, body {
-    height: 100%;
-  }
+  html, body { height: 100%; }
 
   body {
     font-family: 'Segoe UI', Arial, sans-serif;
@@ -29,7 +27,7 @@
     z-index: 0;
   }
 
-  #loading-screen {
+  #screen {
     position: relative;
     z-index: 1;
     width: 100%;
@@ -181,65 +179,150 @@
     color: rgba(255,255,255,0.6);
     text-shadow: 0 1px 6px rgba(0,0,0,0.9);
   }
+
+  /* Дополнительные ресурсы — без панели */
+  .extra-window { display: none; }
+
+  .extra-title {
+    font-size: clamp(22px, 4vw, 32px);
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.95);
+  }
+
+  .extra-sub {
+    font-size: clamp(14px, 2.4vw, 18px);
+    color: rgba(255,255,255,0.8);
+    margin-bottom: 22px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.9);
+  }
+
+  /* Красная ошибка — без панели */
+  .error-box { display: none; }
+
+  .error-title {
+    font-size: clamp(22px, 4vw, 34px);
+    font-weight: 900;
+    color: #ff3b3b;
+    letter-spacing: 0.5px;
+    margin-bottom: 16px;
+    text-shadow: 0 0 24px rgba(255, 60, 60, 0.7), 0 2px 12px rgba(0,0,0,0.95);
+    animation: errorGlow 1.8s ease-in-out infinite;
+  }
+
+  @keyframes errorGlow {
+    0%, 100% { text-shadow: 0 0 16px rgba(255, 60, 60, 0.5), 0 2px 12px rgba(0,0,0,0.95); }
+    50% { text-shadow: 0 0 36px rgba(255, 60, 60, 0.95), 0 2px 12px rgba(0,0,0,0.95); }
+  }
+
+  .error-text {
+    font-size: clamp(15px, 2.6vw, 20px);
+    color: #ffb3b3;
+    line-height: 1.5;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.95);
+  }
 </style>
 </head>
 <body>
 
-  <div id="loading-screen">
-    <div class="demo-label">GTA6</div>
-    <div class="loading-text">
-      <span class="live-dot"></span>
-      Загрузка
-      <span class="dots"><span>.</span><span>.</span><span>.</span></span>
+  <div id="screen">
+
+    <!-- ЭТАП 1: 220 GB уже скачано -->
+    <div id="stage1">
+      <div class="demo-label">GTA6</div>
+      <div class="loading-text">
+        <span class="live-dot"></span>
+        Загрузка завершена
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:100%"></div>
+      </div>
+      <div class="stats-row">
+        <div class="percent">100%</div>
+        <div class="size">
+          <span class="done">220.00 GB</span>
+          <span class="total"> / 220 GB</span>
+        </div>
+      </div>
+      <div class="small-note">игра весит 220GB.</div>
     </div>
 
-    <div class="progress-bar">
-      <div class="progress-fill" id="progress-fill"></div>
-    </div>
+    <!-- ЭТАП 2: окно доп. ресурсов 160 GB -->
+    <div class="extra-window" id="stage2">
+      <div class="extra-title">Загрузка дополнительных ресурсов</div>
+      <div class="extra-sub">Требуется 160 GB</div>
 
-    <div class="stats-row">
-      <div class="percent" id="percent">0%</div>
-      <div class="size">
-        <span class="done" id="done-size">0 KB</span>
-        <span class="total"> / 220 GB</span>
+      <div class="progress-bar">
+        <div class="progress-fill" id="extra-fill"></div>
+      </div>
+
+      <div class="stats-row">
+        <div class="percent" id="extra-percent">0%</div>
+        <div class="size">
+          <span class="done" id="extra-done">0 KB</span>
+          <span class="total"> / 160 GB</span>
+        </div>
       </div>
     </div>
 
-    <div class="small-note">игра весит 220GB.</div>
+    <!-- ЭТАП 3: красная ошибка -->
+    <div class="error-box" id="stage3">
+      <div class="error-title">Произошёл сбой скачивания и установки GTA 6</div>
+      <div class="error-text">Ваше устройство не поддерживает приложения больше 2 GB.</div>
+    </div>
+
   </div>
 
 <script>
-  const fill = document.getElementById('progress-fill');
-  const percentEl = document.getElementById('percent');
-  const doneEl = document.getElementById('done-size');
+  const stage1 = document.getElementById('stage1');
+  const stage2 = document.getElementById('stage2');
+  const stage3 = document.getElementById('stage3');
 
-  const TOTAL_BYTES = 220 * 1024 * 1024 * 1024; // 220 GB
-  const TOTAL_MS = 60 * 60 * 1000; // 60 минут
+  const extraFill = document.getElementById('extra-fill');
+  const extraPercent = document.getElementById('extra-percent');
+  const extraDone = document.getElementById('extra-done');
 
-  const start = Date.now();
-  let shownPercent = 0; // запоминаем максимум, чтобы не было откатов
+  const EXTRA_BYTES = 160 * 1024 * 1024 * 1024; // 160 GB
+  const EXTRA_MS = 60 * 1000; // длительность второй загрузки (1 минута)
 
-  function tick() {
-    const elapsed = Date.now() - start;
-    const progress = Math.min(1, elapsed / TOTAL_MS);
+  setTimeout(startExtra, 15 * 60 * 1000);
 
-    // Ровный рост, без дрожания и случайности
-    const percent = Math.min(100, progress * 100);
+  function startExtra() {
+    stage1.style.display = 'none';
+    stage2.style.display = 'block';
 
-    if (percent > shownPercent) {
-      shownPercent = percent;
-      fill.style.width = shownPercent + '%';
-      percentEl.textContent = shownPercent.toFixed(1) + '%';
-      doneEl.textContent = formatSize(TOTAL_BYTES * shownPercent / 100);
+    const start = Date.now();
+    let shown = 0;
+
+    function tick() {
+      const elapsed = Date.now() - start;
+      const progress = Math.min(1, elapsed / EXTRA_MS);
+      const percent = Math.min(100, progress * 100);
+
+      if (percent > shown) {
+        shown = percent;
+        extraFill.style.width = shown + '%';
+        extraPercent.textContent = shown.toFixed(1) + '%';
+        extraDone.textContent = formatSize(EXTRA_BYTES * shown / 100);
+      }
+
+      if (progress < 1) {
+        setTimeout(tick, 500);
+      } else {
+        extraFill.style.width = '100%';
+        extraPercent.textContent = '100%';
+        extraDone.textContent = '160.00 GB';
+        setTimeout(showError, 1000);
+      }
     }
+    tick();
+  }
 
-    if (progress < 1) {
-      setTimeout(tick, 500);
-    } else {
-      fill.style.width = '100%';
-      percentEl.textContent = '100%';
-      doneEl.textContent = '220.00 GB';
-    }
+  function showError() {
+    stage2.style.display = 'none';
+    stage3.style.display = 'block';
   }
 
   function formatSize(bytes) {
@@ -248,8 +331,6 @@
     if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
     return bytes.toFixed(0) + ' B';
   }
-
-  tick();
 </script>
 </body>
 </html>
